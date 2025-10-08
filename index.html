@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PE na Estrada: Uma Viagem Pelas Obras</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&family=Roboto+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --laranja-jamildo: #f83d03;
+            --azul-jamildo: #024796;
+            --background: #F0F5F9; /* Um cinza-azulado muito claro */
+            --text-dark: #1E293B;
+            --road-color: #f83d03;
+            --road-base-color: #D1D5DB;
+            --water-color: #C9D6DF;
+            --land-color: #E0E7EB;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--background);
+        }
+
+        .container {
+            width: 100%;
+            max-width: 600px;
+            height: 600px;
+            margin: auto;
+            border-radius: 16px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
+            position: relative;
+            overflow: hidden; /* Oculta o scrollbar do body, mas o div interno é rolável */
+            background-color: var(--background);
+        }
+        
+        .scroll-wrapper {
+            height: 100%;
+            overflow-x: hidden;
+            overflow-y: scroll;
+        }
+
+        /* Custom scrollbar */
+        .scroll-wrapper::-webkit-scrollbar {
+            width: 8px;
+        }
+        .scroll-wrapper::-webkit-scrollbar-track {
+            background: var(--land-color);
+        }
+        .scroll-wrapper::-webkit-scrollbar-thumb {
+            background-color: var(--azul-jamildo);
+            border-radius: 10px;
+        }
+
+        .header {
+            width: 100%;
+            padding: 20px;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 200;
+            background: linear-gradient(to bottom, rgba(240, 245, 249, 1), rgba(240, 245, 249, 0));
+            pointer-events: none; /* Permite clicar através do header */
+        }
+        .header a {
+            pointer-events: all;
+        }
+
+        .scroll-content {
+            height: 4000px; /* Altura aumentada para um scroll mais suave */
+            position: relative;
+        }
+
+        #map-svg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        
+        /* Caminho da estrada */
+        .road-path {
+            stroke: var(--road-base-color);
+            stroke-width: 32; /* Aumentado */
+            fill: none;
+            stroke-linecap: round;
+        }
+        
+        .road-progress {
+            stroke: var(--road-color);
+            stroke-width: 32; /* Aumentado */
+            fill: none;
+            stroke-linecap: round;
+            transition: stroke-dashoffset 0.05s linear;
+        }
+
+        /* Veículo */
+        #vehicle {
+            position: sticky;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 50px;
+            height: 50px;
+            z-index: 100;
+            transition: transform 0.2s ease-out;
+        }
+        
+        /* Seções de informação */
+        .content-section {
+            position: absolute;
+            width: 48%;
+            left: 3%;
+            z-index: 10;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+        }
+        
+        .content-section.align-right {
+            left: auto;
+            right: 3%;
+            text-align: right;
+        }
+        
+        .content-section.is-visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        
+        .info-card {
+            background-color: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(8px);
+            padding: 1rem;
+            border-radius: 12px;
+            border-top: 5px solid var(--azul-jamildo);
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease-in-out;
+        }
+        .info-card:hover {
+            transform: scale(1.05);
+        }
+        
+        .info-card h3 { color: var(--azul-jamildo); font-weight: 900; }
+        .info-card p { font-size: 0.85rem; color: var(--text-dark); }
+        .info-card .km { color: var(--laranja-jamildo); font-size: 1.6rem; font-weight: 900; margin-top: 4px; display: block;}
+
+        #start-section, #end-section {
+            width: 85%;
+            left: 7.5%;
+            text-align: center;
+        }
+        #start-section h1 { color: var(--azul-jamildo); font-weight: 900; }
+
+        /* Instrução de Scroll */
+        #scroll-prompt {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 250;
+            background-color: var(--text-dark);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            opacity: 1;
+            transition: opacity 0.5s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        #scroll-prompt.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="scroll-wrapper" id="scroll-wrapper">
+            <header class="header">
+                <a href="https://jamildo.com" target="_blank">
+                    <img src="https://jamildo.com/media/uploads/logojamildo.png" alt="Logo Jamildo" class="h-10" onerror="this.onerror=null;this.src='https://placehold.co/150x40/E6F4F1/333333?text=Jamildo';">
+                </a>
+            </header>
+
+            <div class="scroll-content">
+                <svg id="map-svg" viewBox="0 0 600 4000" preserveAspectRatio="xMidYMin slice">
+                    <!-- Texturas de fundo -->
+                    <defs>
+                        <pattern id="land-pattern" patternUnits="userSpaceOnUse" width="20" height="20">
+                            <circle cx="10" cy="10" r="1" fill="#CFD8DC" opacity="0.5" />
+                        </pattern>
+                         <pattern id="water-pattern" patternUnits="userSpaceOnUse" width="20" height="20">
+                            <path d="M 0 5 C 5 0, 15 0, 20 5 M 0 15 C 5 10, 15 10, 20 15" stroke="#B0C4DE" stroke-width="1" fill="none" opacity="0.5" />
+                        </pattern>
+                    </defs>
+                    <rect x="0" y="0" width="600" height="4000" fill="var(--land-color)" />
+                    <rect x="0" y="0" width="600" height="4000" fill="url(#land-pattern)" />
+                    <path d="M0,0 C150,200 0,400 150,600 C0,800 150,1000 0,1200 L0,0 Z" fill="var(--water-color)" />
+                    <path d="M0,0 C150,200 0,400 150,600 C0,800 150,1000 0,1200 L0,0 Z" fill="url(#water-pattern)" />
+                    
+                    <path d="M600,2000 C450,2200 600,2400 450,2600 C600,2800 450,3000 600,3200 V2000 Z" fill="var(--water-color)" />
+                    <path d="M600,2000 C450,2200 600,2400 450,2600 C600,2800 450,3000 600,3200 V2000 Z" fill="url(#water-pattern)" />
+
+                    <!-- Desenho da estrada principal -->
+                    <path id="road" class="road-path" d="M 300,0 C 300,200 450,300 300,600 C 150,900 350,1100 300,1500 C 250,1900 400,2100 300,2500 C 200,2900 350,3100 300,3500 C 250,3700 300,3800 300,4000" />
+                    <path id="road-progress" class="road-progress" d="M 300,0 C 300,200 450,300 300,600 C 150,900 350,1100 300,1500 C 250,1900 400,2100 300,2500 C 200,2900 350,3100 300,3500 C 250,3700 300,3800 300,4000" />
+                </svg>
+
+                <div id="vehicle">
+                     <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+                        <g>
+                            <path fill="#424242" d="M57,33H7c-1.7,0-3-1.3-3-3v-1c0-1.7,1.3-3,3-3h50c1.7,0,3,1.3,3,3v1C60,31.7,58.7,33,57,33z"/>
+                            <path fill="#F83D03" d="M55,26H9c-1.1,0-2-0.9-2-2v-4c0-1.1,0.9-2,2-2h46c1.1,0,2,0.9,2,2v4C57,25.1,56.1,26,55,26z"/>
+                            <path fill="#FFC107" d="M11,18H8c-0.6,0-1-0.4-1-1v-2c0-0.6,0.4-1,1-1h3c0.6,0,1,0.4,1,1v2C12,17.6,11.6,18,11,18z"/>
+                            <path fill="#FFC107" d="M56,18h-3c-0.6,0-1-0.4-1-1v-2c0-0.6,0.4-1,1-1h3c0.6,0,1,0.4,1,1v2C57,17.6,56.6,18,56,18z"/>
+                            <circle fill="#212121" cx="14" cy="36" r="6"/>
+                            <circle fill="#FAFAFA" cx="14" cy="36" r="2"/>
+                            <circle fill="#212121" cx="50" cy="36" r="6"/>
+                            <circle fill="#FAFAFA" cx="50" cy="36" r="2"/>
+                        </g>
+                    </svg>
+                </div>
+
+                <!-- Seções -->
+                <div id="start-section" class="content-section" style="top: 250px;">
+                    <div class="info-card">
+                        <h1 class="text-3xl mb-2">PE na Estrada</h1>
+                        <p>O maior programa de infraestrutura viária da história de Pernambuco, com <strong>R$ 5,1 bilhões</strong> em investimentos para requalificar ou construir <strong>3,5 mil km</strong> de rodovias em todas as regiões do Estado.</p>
+                    </div>
+                </div>
+
+                <div class="content-section align-right" style="top: 800px;">
+                    <div class="info-card">
+                        <h3>PE-300</h3><p>Águas Belas a Inajá</p><span class="km">96 km</span>
+                    </div>
+                </div>
+                
+                <div class="content-section" style="top: 1400px;">
+                    <div class="info-card">
+                        <h3>PE-95</h3><p>Limoeiro a Caruaru</p><span class="km">80 km</span>
+                    </div>
+                </div>
+
+                <div class="content-section align-right" style="top: 2000px;">
+                    <div class="info-card">
+                        <h3>PE-220</h3><p>Arcoverde a Ipojuca</p><span class="km">18,5 km</span>
+                    </div>
+                </div>
+
+                <div class="content-section" style="top: 2600px;">
+                    <div class="info-card">
+                        <h3>PE-017</h3><p>Estrada da Muribeca</p><span class="km">12 km</span>
+                    </div>
+                </div>
+                
+                <div class="content-section align-right" style="top: 3200px;">
+                    <div class="info-card">
+                        <h3>PE-348</h3><p>Afogados da Ingazeira</p><span class="km">9,5 km</span>
+                    </div>
+                </div>
+                
+                <div id="end-section" class="content-section" style="top: 3700px;">
+                    <div class="info-card" style="border-top-color: var(--laranja-jamildo);">
+                        <h2 class="text-2xl font-black mb-2" style="color: var(--laranja-jamildo);">Balanço Parcial</h2>
+                        <p>Lançado em outubro de 2024, o programa já entregou <strong>1.312 km</strong> de estradas restauradas em apenas seis meses, com <strong>R$ 2,4 bilhões</strong> aplicados em diversos trechos pelo Estado.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="scroll-prompt">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 animate-bounce" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-11a1 1 0 10-2 0v4a1 1 0 102 0V7z" clip-rule="evenodd" /></svg>
+            <span>Role para iniciar a viagem</span>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const wrapper = document.getElementById('scroll-wrapper');
+            const scrollContent = document.querySelector('.scroll-content');
+            const roadProgress = document.getElementById('road-progress');
+            const roadPath = document.getElementById('road');
+            const vehicle = document.getElementById('vehicle');
+            const sections = document.querySelectorAll('.content-section');
+            const scrollPrompt = document.getElementById('scroll-prompt');
+
+            const roadLength = roadPath.getTotalLength();
+            roadProgress.style.strokeDasharray = roadLength;
+
+            wrapper.addEventListener('scroll', () => {
+                const scrollTop = wrapper.scrollTop;
+                const scrollHeight = scrollContent.scrollHeight - wrapper.clientHeight;
+                const scrollPercentage = scrollTop / scrollHeight;
+                
+                if(scrollTop > 50) {
+                    scrollPrompt.classList.add('hidden');
+                }
+
+                const drawLength = scrollPercentage * roadLength;
+                roadProgress.style.strokeDashoffset = roadLength - drawLength;
+                
+                if (scrollPercentage >= 0 && scrollPercentage <= 1) {
+                    const point = roadPath.getPointAtLength(drawLength);
+                    const pointNext = roadPath.getPointAtLength(Math.min(drawLength + 1, roadLength));
+                    const angle = Math.atan2(pointNext.y - point.y, pointNext.x - point.x) * (180 / Math.PI);
+                    
+                    vehicle.style.transform = `translate(-50%, -50%) rotate(${angle}deg)`;
+                }
+            });
+
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('is-visible');
+                    } else {
+                        // Opcional: remover a classe para re-animar ao rolar para cima
+                        // entry.target.classList.remove('is-visible');
+                    }
+                });
+            }, { root: wrapper, threshold: 0.5 });
+
+            sections.forEach(section => observer.observe(section));
+            
+            setTimeout(() => {
+                 document.getElementById('start-section').classList.add('is-visible');
+            }, 300);
+        });
+    </script>
+</body>
+</html>
+
+
+
